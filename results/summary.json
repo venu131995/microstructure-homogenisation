@@ -148,6 +148,20 @@
       "voigt": 0.70141
     }
   ],
+  "circle_baseline": [
+    {
+      "vol": 0.30027777777777775,
+      "fraction_of_hs_upper_trace": 0.7652598637637145
+    },
+    {
+      "vol": 0.4995833333333333,
+      "fraction_of_hs_upper_trace": 0.9731949497111426
+    },
+    {
+      "vol": 0.7,
+      "fraction_of_hs_upper_trace": 0.998207611422087
+    }
+  ],
   "material_law_vs_ramp": [
     {
       "coolant_fraction": 0.049967447916666664,

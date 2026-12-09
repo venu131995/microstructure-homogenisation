@@ -77,6 +77,14 @@ def main() -> None:
     out["optimal_cells"] = [{"vol": float(d.rho.mean()), "K_xx": float(d.K[0, 0]), "K_yy": float(d.K[1, 1]),
                              "hs_upper": d.hs_upper, "fraction_of_hs_upper_trace": d.bound_fraction,
                              "voigt": voigt_reuss(1.0, 1e-3, d.rho.mean())[0]} for d in designs.values()]
+    # baseline: conductor matrix around a centred circular insulating hole, same grid and contrast
+    base = []
+    for vol in designs:
+        ind = 1 - circle_cell(60, 1 - vol)
+        Kc = eff(ind, 1.0, 1e-3, 60)
+        base.append({"vol": float(ind.mean()), "fraction_of_hs_upper_trace":
+                     float(np.trace(Kc) / (2 * hashin_shtrikman_2d(1.0, 1e-3, ind.mean())[1]))})
+    out["circle_baseline"] = base
 
     # ------------------------------------------------------------------ 3. material law vs RAMP (Project 1 link)
     # Project 1 mixes metal (k=1) and coolant (k=0.01). What effective conductivity does a cell with a given

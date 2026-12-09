@@ -11,8 +11,8 @@ computed on a single periodic unit cell. This project builds that capability fro
 3. **Inverse homogenisation.** Topology optimisation of the unit cell (adjoint sensitivities, MMA,
    periodic filter, D4 symmetry) to design microstructures that approach the theoretical maximum
    conductivity.
-4. **A link to Project 1.** The homogenised material law is compared with the RAMP interpolation used
-   in the cold-plate optimiser.
+4. **A link to the [cold-plate topology optimiser](https://github.com/venu131995/coldplate-topology-optimisation).** The homogenised material law is compared with the RAMP interpolation used
+   there.
 
 ![microstructure movie](figures/microstructure_movie.gif)
 
@@ -58,11 +58,12 @@ conditions, assembly and energy formula independently (`fig1_verification.png`).
 ### 2. Optimised microstructures vs. the theoretical limit
 
 > Slide version (copper 1 / water 0.01, 30 % copper, 60² cells): the optimised lattice reaches k_eff = 0.184, 99.0 % of the
-> HS bound (0.186), against 0.019 for 30 % copper pins (9.6×). Verification at the same contrast is in
-> `results/verification_copper_water.json`: stripes exact; pins → Rayleigh series 0.01836 (0.6 % at 384²);
+> HS bound (0.186), against 0.0187 for 30 % copper pins at 128² (9.8×; `optimised_vs_pins`). Verification at the same contrast
+> (`scripts/run_checks.py`) is in `results/verification_copper_water.json`: stripes exact; pins → Rayleigh series 0.01836 (0.6 % at 384²);
 > checkerboard → √(k₁k₂) = 0.1 (0.136 at 512², slow because of the corner singularity).
 
-No two-phase isotropic microstructure can conduct better than the Hashin–Shtrikman upper bound.
+No two-phase isotropic microstructure can conduct better than the Hashin–Shtrikman upper bound. The circular-hole
+baseline is the same 60² grid and contrast (`circle_baseline` in `results/summary.json`).
 
 | Conductor fraction | Optimised cell | Simple circular hole | Optimised advantage |
 |---|---|---|---|
@@ -75,16 +76,16 @@ that choke heat flow. The optimiser instead builds a diagonal lattice of evenly 
 reaches 99% of the theoretical maximum. At high conductor fractions a circular hole is already essentially
 optimal, and the optimiser rediscovers it (`fig2_optimal_cells.png`).
 
-### 3. What this means for topology optimisation (link to Project 1)
+### 3. What this means for topology optimisation
 
-The cold-plate optimiser treats partly-filled cells with a RAMP interpolation of conductivity. Here is
+The [cold-plate topology optimiser](https://github.com/venu131995/coldplate-topology-optimisation) treats partly-filled cells with a RAMP interpolation of conductivity. Here is
 what a real microstructure with the same coolant fraction delivers (`fig3_material_law_vs_ramp.png`):
 
 | Coolant fraction | 10% | 30% | 50% | 70% |
 |---|---|---|---|---|
 | FEM: circular coolant holes in metal | 0.82 | 0.55 | 0.33 | 0.15 |
 | HS upper bound (best possible) | 0.82 | 0.55 | 0.34 | 0.19 |
-| RAMP q = 8 (Project 1) | 0.51 | 0.21 | 0.11 | 0.06 |
+| RAMP q = 8 (cold-plate optimiser) | 0.51 | 0.21 | 0.11 | 0.06 |
 
 RAMP underestimates achievable conductivity by **1.6–3×**. That is intended: it is a penalty that pushes
 designs to pure 0/1. It is not a material law. A homogenisation-based (multiscale) optimiser could
@@ -94,15 +95,15 @@ breaks (conductivity falls from 0.15 to 0.02).
 
 ## Conservation and confidence
 
-`conservation()` in `fem.py` checks the solved cell problems (`results/conservation.json`, all three optimised cells):
+`conservation()` in `fem.py` checks the solved cell problems (`scripts/run_checks.py` → `results/conservation.json`, all three optimised cells):
 
 | Check | Meaning | Worst case |
 |---|---|---|
-| Nodal residual of K χ = F | local equilibrium (discrete ∇·q = 0) at every node | 1 × 10⁻¹⁴ |
-| Hill–Mandel consistency | K from the energy integral = volume-averaged flux response | 4 × 10⁻¹⁵ |
-| Section flux | identical heat flux through every column (row) of the cell | 5 × 10⁻¹⁵ |
-| Periodicity | the fluctuation χ adds no mean gradient | 5 × 10⁻¹⁹ |
-| Symmetry | K_xy = K_yx | 7 × 10⁻¹⁸ |
+| Nodal residual of K χ = F | local equilibrium (discrete ∇·q = 0) at every node | 2.6 × 10⁻¹⁴ |
+| Hill–Mandel consistency | K from the energy integral = volume-averaged flux response | 3.8 × 10⁻¹⁵ |
+| Section flux | identical heat flux through every column (row) of the cell | 8.5 × 10⁻¹⁵ |
+| Periodicity | the fluctuation χ adds no mean gradient | 7.1 × 10⁻¹⁹ |
+| Symmetry | K_xy = K_yx | 7.5 × 10⁻¹⁷ |
 
 Together with the exact-theorem verification above (laminates exact to 10⁻¹⁰, Dykhne, Keller, HS bounds),
 finite-difference-checked sensitivities, and a unit test enforcing these balances, this gives high confidence that
@@ -115,7 +116,8 @@ the effective properties are right.
 K_ij = ⟨w_i·e_j⟩, the cell-averaged velocity, in units of (cell size)². It uses a staggered MAC grid with a direct
 sparse solve. The pressure gradient is the exact negative transpose of the divergence, so the discrete power balance
 holds exactly. For smooth geometries, faces are blocked when their centre lies inside the solid. Convergence is first
-order (pixel walls), so values are Richardson-extrapolated from 256² and 512² meshes (run in parallel on a compute server,
+order (pixel walls), so values are Richardson-extrapolated from the two finest meshes: 256² and 512² up to 40 % solid,
+128² and 256² above (`scripts/run_permeability_convergence.py`, run in parallel on a compute server →
 `results/permeability_convergence/`).
 
 | Check | Reference | Result |
@@ -123,7 +125,7 @@ order (pixel walls), so values are Richardson-extrapolated from 256² and 512² 
 | Flow between plates (exact K = φ³/12) | 0.010417 | 0.010417 (0.0 %) |
 | Square cylinder array, 5 / 10 / 20 % solid | Drummond & Tahir (1984, dilute) | −0.0 / +0.1 / −1.3 % |
 | Square cylinder array, 50 / 60 % solid | Gebart (1992, dense) | −9 / −7 % |
-| 30–40 % solid | neither formula is reliable there | solver is 11–14 % below both; not independently verified |
+| 30 / 40 % solid | neither formula is reliable there | 30 %: −12.3 % vs Drummond & Tahir, −15.4 % vs Gebart; 40 %: −47 % / −12.1 %; not independently verified |
 | Mass (divergence), power in = dissipation, K symmetry | — | 10⁻¹³ / 10⁻¹⁵ / 10⁻¹⁴ |
 | Sealed water pockets | K = 0 | 10⁻⁷–10⁻⁸ (penalty leakage) |
 
@@ -150,7 +152,7 @@ Three periodic cell problems give the device-scale numbers:
   from the energy balance. h_v = qφ_s / (⟨T⟩_copper − T_bulk,water).
 - **k_f,eff (water only)**: a Taylor-dispersion closure with the copper insulating.
 - **K_mix (copper + water)**: the same closure with the copper conducting, referenced to the water bulk. At Pe → 0 it equals
-  the conduction k_eff of Project 2.
+  the conduction k_eff of section 1–2.
 
 Device model (two-temperature, 1-D along the flow; pins are disconnected, so copper does not conduct in-plane):
 U_D dT_b/dx = K d²T_b/dx² + φ_s q(x), with T_copper = T_b + φ_s q / h_v.
@@ -163,7 +165,7 @@ Richardson-extrapolated from 128² and 256²):
 | Plates, uniform wall flux, Nu (bulk, D_h = 2·gap) | 140/17 = 8.235 (Shah & London) | 8.237 |
 | Plates, Nu referred to the mean water temperature | 10 | 10.002 |
 | Taylor–Aris between plates, Pe_gap ≈ 7.5 | 1 + Pe²/210 = 1.4762 | 1.4749 (−0.09 %) |
-| K_mix at Pe → 0 vs Project 2 conduction FEM (128²) | 1.866 | 1.858 (FV vs FEM, −0.4 %) |
+| K_mix at Pe → 0 vs the conduction FEM of section 1–2 (128²) | 1.866 | 1.858 (FV vs FEM, −0.4 %) |
 | Energy balance, every resolved strip (incl. heat conducted back out of the inlet) | 0 | ≤ 1.4×10⁻¹⁰ |
 | Mass (divergence) in the walled channels | 0 | ≤ 10⁻¹² |
 
@@ -197,7 +199,8 @@ copper-temperature error over the strip, with K_mix:
   closer, by 1–2 %, so neither closure is exact there.
 
 **Flow next to walls.** n pin rows between two no-slip walls, fully resolved, carry Q = K (n − 0.71): the walls cost a
-constant 0.71 rows of flow. Darcy with the cell K is therefore 29 % high for one row, and 4 % high for 16 rows. Near walls,
+constant 0.71 rows of flow. For one row the resolved flow is only 0.29 of the Darcy value with the cell K (Darcy 3.4× too
+high); for 16 rows it is 0.956 (Darcy 4.6 % high). Near walls,
 a Brinkman correction or a resolved boundary row is needed.
 
 Limitations: Stokes flow only, so Pe = Re·Pr ≲ 10–70 for water. Real cold plates (Re ~ 10²) need Navier–Stokes cell
@@ -226,14 +229,14 @@ the pin size across a plate, and the optimised plate is drawn pin by pin and sol
   solve and three adjoint solves per iteration. They match central finite differences to 10⁻⁹ (objective and pressure
   drop, `tests/test_graded.py`).
 - **Optimiser:** SLSQP (442 iterations, 49 s). Refining the plate model to 2, 4 or 8 sub-cells per pin changes the peak
-  by under 0.01 %.
+  by under 0.04 % (2.0379 / 2.0385 / 2.0387).
 
 **Result (cell route):**
 - The best uniform plate that meets the pressure limit (s = 0.275) has a peak of 2.051. The graded plate has 1.645
   (−19.8 %) at the limit.
 - Even uniform 55 % pins, which need 8.5× the pressure drop, only reach 1.867.
 - The optimiser keeps sparse pins in the hotspot row and builds dense pin "walls" above and below it. These funnel
-  coolant into the hotspot row: flow steering, like the channels of Project 1, but made from pin sizes.
+  coolant into the hotspot row: flow steering, like the channels of the cold-plate optimiser, but made from pin sizes.
 
 **Full-resolution check** (`scripts/run_graded_check.py`, on a compute server → `results/graded_check/`):
 - Every pin is drawn as pixels. Periodic Stokes is solved on 48 or 64 pixels per pin, plus conjugate heat (copper 667×
@@ -279,9 +282,11 @@ the pin size across a plate, and the optimised plate is drawn pin by pin and sol
 | `src/homog/fem.py` | Periodic Q1 homogenisation, flux post-processing, analytical bounds, test geometries |
 | `src/homog/design.py` | Inverse design: periodic filter, projection, D4 symmetry, MMA |
 | `scripts/run_homog.py` | Verification, optimal cells, material-law study → `results/`, `figures/` |
+| `scripts/run_checks.py` | Balance checks of the optimised cells, copper/water verification → `results/conservation.json`, `results/verification_copper_water.json` |
 | `scripts/make_animation.py` | Movie of the design evolving and heat flowing through it |
 | `src/homog/stokes.py` | Periodic Stokes cell problem (permeability) and the walled-channel check |
 | `src/homog/heat.py` | Convective cell problems (h_v, k_f,eff, K_mix), resolved strip and 1-D homogenised model |
+| `scripts/run_permeability_convergence.py` | 2b mesh convergence of the Stokes permeability, one case per call (server) → `results/permeability_convergence/` |
 | `scripts/run_permeability.py` | 2b heat-vs-flow study → `results/permeability_tradeoff.json` |
 | `scripts/run_convection.py` | 2c verification, cell values, full-resolution comparison → `results/convection.json` |
 | `src/homog/graded.py` | 2d plate model (Darcy + two-temperature heat), adjoint gradients, filter, full-resolution plate |
@@ -308,6 +313,11 @@ pip install -r requirements.txt imageio-ffmpeg
 python -m pytest -q tests          # 24 tests, ~30 s
 python scripts/run_homog.py        # ~2 min
 python scripts/make_animation.py   # ~1 min
+python scripts/run_checks.py       # balance checks + copper/water verification, ~6 min
+python scripts/run_permeability.py # 2b heat vs flow, ~4 min
+# 2b convergence (server, ~10 min per case at 512²; 50-75 % solid were run to 256² only):
+for c in 0.05 0.1 0.2 0.3 0.4 layers; do python scripts/run_permeability_convergence.py $c 64 128 256 512 & done
+for c in 0.5 0.6 0.7 0.75; do python scripts/run_permeability_convergence.py $c 64 128 256 & done
 python scripts/run_convection.py   # 2c, ~2 min
 python scripts/run_graded.py       # 2d design, ~1 min
 python scripts/run_graded_check.py opt 64   # 2d full-resolution check, ~30 min, ~11 GB
